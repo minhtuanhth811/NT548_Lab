@@ -1,0 +1,141 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  EC2 nested module — launches Public (Bastion) and Private EC2 instances using a
+  shared hardened Launch Template enforcing IMDSv2 and encrypted gp3 root volumes.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Prefix used for resource tags.
+
+  PublicSubnetId:
+    Type: String
+    Description: ID of the Public Subnet.
+
+  PrivateSubnetId:
+    Type: String
+    Description: ID of the Private Subnet.
+
+  PublicSecurityGroupId:
+    Type: String
+    Description: Security Group ID for Public EC2.
+
+  PrivateSecurityGroupId:
+    Type: String
+    Description: Security Group ID for Private EC2.
+
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Existing EC2 Key Pair name for SSH access.
+
+  InstanceType:
+    Type: String
+    AllowedValues:
+      - t2.micro
+      - t3.micro
+      - t3.small
+    Description: EC2 instance type.
+
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Description: Amazon Linux 2023 AMI ID.
+
+Resources:
+  HardenedLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: AWS::EC2::Instance lacks direct MetadataOptions; LaunchTemplate enforces IMDSv2 + encrypted gp3 EBS on both instances
+        must:
+          - keep HttpTokens=required (IMDSv2) & Encrypted=true on root volume
+        mutable: review-required
+    Properties:
+      LaunchTemplateData:
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeType: gp3
+              Encrypted: true
+              DeleteOnTermination: true
+
+  PublicEC2Instance:
+    Type: AWS::EC2::Instance
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Bastion host in Public Subnet for controlled SSH jump access to Private EC2
+        must:
+          - attach only PublicSecurityGroupId in PublicSubnetId
+        mutable: free-to-tune
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref HardenedLaunchTemplate
+        Version: !GetAtt HardenedLaunchTemplate.LatestVersionNumber
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      SubnetId: !Ref PublicSubnetId
+      SecurityGroupIds:
+        - !Ref PublicSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-public-ec2'
+        - Key: Role
+          Value: Bastion
+        - Key: Tier
+          Value: Public
+
+  PrivateEC2Instance:
+    Type: AWS::EC2::Instance
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: isolated workload in Private Subnet reachable only from Bastion via SSH/ICMP
+        must:
+          - reside in PrivateSubnetId (no Public IP) with only PrivateSecurityGroupId
+        mutable: free-to-tune
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref HardenedLaunchTemplate
+        Version: !GetAtt HardenedLaunchTemplate.LatestVersionNumber
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      SubnetId: !Ref PrivateSubnetId
+      SecurityGroupIds:
+        - !Ref PrivateSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-private-ec2'
+        - Key: Role
+          Value: PrivateApp
+        - Key: Tier
+          Value: Private
+
+Outputs:
+  PublicEC2InstanceId:
+    Description: Instance ID of the Public EC2.
+    Value: !Ref PublicEC2Instance
+
+  PublicEC2PublicIp:
+    Description: Public IPv4 address of the Public EC2.
+    Value: !GetAtt PublicEC2Instance.PublicIp
+
+  PublicEC2PrivateIp:
+    Description: Private IPv4 address of the Public EC2.
+    Value: !GetAtt PublicEC2Instance.PrivateIp
+
+  PrivateEC2InstanceId:
+    Description: Instance ID of the Private EC2.
+    Value: !Ref PrivateEC2Instance
+
+  PrivateEC2PrivateIp:
+    Description: Private IPv4 address of the Private EC2.
+    Value: !GetAtt PrivateEC2Instance.PrivateIp
+

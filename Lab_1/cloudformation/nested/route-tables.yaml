@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Route Tables nested module — creates Public Route Table (-> IGW) and Private
+  Route Table (-> NAT Gateway) with explicit Subnet associations.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Prefix used for resource tags.
+
+  VpcId:
+    Type: String
+    Description: ID of the VPC.
+
+  PublicSubnetId:
+    Type: String
+    Description: ID of the Public Subnet.
+
+  PrivateSubnetId:
+    Type: String
+    Description: ID of the Private Subnet.
+
+  InternetGatewayId:
+    Type: String
+    Description: ID of the Internet Gateway.
+
+  NatGatewayId:
+    Type: String
+    Description: ID of the NAT Gateway.
+
+Resources:
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: routes Public Subnet Internet traffic directly via IGW
+        must:
+          - must remain associated only with PublicSubnetId
+        mutable: change-with-constraints
+    Properties:
+      VpcId: !Ref VpcId
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-public-rt'
+        - Key: Tier
+          Value: Public
+
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGatewayId
+
+  PublicSubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetId
+      RouteTableId: !Ref PublicRouteTable
+
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: routes Private Subnet outbound Internet traffic via NAT Gateway (no direct IGW path)
+        must:
+          - default route MUST point to NatGatewayId, never InternetGatewayId
+        mutable: change-with-constraints
+    Properties:
+      VpcId: !Ref VpcId
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-private-rt'
+        - Key: Tier
+          Value: Private
+
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayId
+
+  PrivateSubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnetId
+      RouteTableId: !Ref PrivateRouteTable
+
+Outputs:
+  PublicRouteTableId:
+    Description: ID of the Public Route Table.
+    Value: !Ref PublicRouteTable
+
+  PrivateRouteTableId:
+    Description: ID of the Private Route Table.
+    Value: !Ref PrivateRouteTable
+

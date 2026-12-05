@@ -1,0 +1,12 @@
+# Copy this file to terraform.tfvars and replace allowed_ssh_cidr with your public IPv4 (/32).
+# Check your public IP in PowerShell: (Invoke-RestMethod https://checkip.amazonaws.com).Trim()
+
+aws_region          = "us-east-1"
+project_name        = "nt548-lab01-tf"
+vpc_cidr            = "10.0.0.0/16"
+public_subnet_cidr  = "10.0.1.0/24"
+private_subnet_cidr = "10.0.2.0/24"
+allowed_ssh_cidr    = "203.0.113.10/32"
+key_name            = "vockey"
+instance_type       = "t3.micro"
+

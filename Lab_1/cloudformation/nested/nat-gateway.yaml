@@ -1,0 +1,57 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  NAT Gateway nested module — allocates an Elastic IP and deploys a NAT Gateway
+  in the Public Subnet for secure outbound-only Internet access from Private Subnets.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Prefix used for resource tags.
+
+  PublicSubnetId:
+    Type: String
+    Description: ID of the Public Subnet where the NAT Gateway is placed.
+
+Resources:
+  NatElasticIP:
+    Type: AWS::EC2::EIP
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: static public IPv4 required for NAT Gateway outbound SNAT
+        must:
+          - Domain=vpc; delete stack after lab to stop hourly EIP/NAT billing
+        mutable: change-with-constraints
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-nat-eip'
+
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: allows Private Subnet instances outbound Internet access without exposing inbound connectivity
+        must:
+          - MUST be placed in PublicSubnetId (not PrivateSubnetId)
+        mutable: change-with-constraints
+    Properties:
+      AllocationId: !GetAtt NatElasticIP.AllocationId
+      SubnetId: !Ref PublicSubnetId
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-nat-gw'
+
+Outputs:
+  NatGatewayId:
+    Description: ID of the NAT Gateway.
+    Value: !Ref NatGateway
+
+  NatGatewayPublicIp:
+    Description: Elastic IPv4 address of the NAT Gateway.
+    Value: !Ref NatElasticIP
+

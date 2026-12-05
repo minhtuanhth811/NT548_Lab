@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Security Groups nested module — creates least-privilege Public EC2 SG (SSH from
+  single /32 IP) and Private EC2 SG (SSH/ICMP strictly from Public EC2 SG).
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Prefix used for resource tags.
+
+  VpcId:
+    Type: String
+    Description: ID of the VPC.
+
+  AllowedSshCidr:
+    Type: String
+    AllowedPattern: '^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)/32$'
+    ConstraintDescription: Must be a single IPv4 /32 CIDR block.
+    Description: Authorized public IPv4 /32 CIDR allowed to SSH into Public EC2.
+
+Resources:
+  PublicEC2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: restricts Bastion SSH access strictly to operator IP (/32) instead of public Internet
+        must:
+          - NEVER open SSH port 22 to 0.0.0.0/0
+        mutable: review-required
+    Properties:
+      GroupDescription: Allow SSH inbound only from the specified user IP address
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedSshCidr
+          Description: SSH access from authorized user IP only
+      SecurityGroupEgress:
+        - IpProtocol: '-1'
+          CidrIp: 0.0.0.0/0
+          Description: Allow outbound traffic for SSH to private instances and package updates
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-public-ec2-sg'
+        - Key: Tier
+          Value: Public
+
+  PrivateEC2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: isolates Private EC2 by referencing PublicEC2SecurityGroup ID instead of broad subnet CIDR
+        must:
+          - accept SSH/ICMP ONLY from PublicEC2SecurityGroup
+        mutable: review-required
+    Properties:
+      GroupDescription: Allow SSH and ICMP inbound strictly from Public EC2 Security Group
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId: !Ref PublicEC2SecurityGroup
+          Description: SSH access only from Public EC2 Security Group
+        - IpProtocol: icmp
+          FromPort: -1
+          ToPort: -1
+          SourceSecurityGroupId: !Ref PublicEC2SecurityGroup
+          Description: ICMP ping only from Public EC2 Security Group for connectivity testing
+      SecurityGroupEgress:
+        - IpProtocol: '-1'
+          CidrIp: 0.0.0.0/0
+          Description: Allow outbound traffic through NAT Gateway
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-private-ec2-sg'
+        - Key: Tier
+          Value: Private
+
+Outputs:
+  PublicEC2SecurityGroupId:
+    Description: ID of the Public EC2 Security Group.
+    Value: !Ref PublicEC2SecurityGroup
+
+  PrivateEC2SecurityGroupId:
+    Description: ID of the Private EC2 Security Group.
+    Value: !Ref PrivateEC2SecurityGroup
+

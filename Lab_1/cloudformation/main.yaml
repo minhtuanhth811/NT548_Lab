@@ -1,0 +1,252 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  NT548 Lab 01 root stack — orchestrates modular VPC, NAT Gateway, Route Tables,
+  Security Groups, and Public/Private EC2 Nested Stacks on AWS.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: root orchestrator -> 5 nested stacks (vpc, nat-gateway, route-tables, security-groups, ec2)
+    must:
+      - deploy via aws cloudformation package to upload nested templates to S3
+      - AllowedSshCidr must be /32; never open port 22 to 0.0.0.0/0
+    ref:
+      - at: Lab_1/README.md
+        has: architecture diagram, deploy steps, test cases, cost cleanup
+        scope: shared
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: nt548-lab01-cfn
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: Lowercase alphanumeric characters and hyphens only.
+    Description: Prefix used for naming and tagging resources across all nested stacks.
+
+  VpcCidr:
+    Type: String
+    Default: 10.1.0.0/16
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+    Description: CIDR block for the VPC (defaults to 10.1.0.0/16 to avoid overlap with Terraform 10.0.0.0/16).
+
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.1.1.0/24
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+    Description: CIDR block for the Public Subnet.
+
+  PrivateSubnetCidr:
+    Type: String
+    Default: 10.1.2.0/24
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+    Description: CIDR block for the Private Subnet.
+
+  AllowedSshCidr:
+    Type: String
+    AllowedPattern: '^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)/32$'
+    ConstraintDescription: Must be a single IPv4 /32 CIDR block (e.g., 203.0.113.10/32). 0.0.0.0/0 is prohibited.
+    Description: Your specific public IPv4 /32 CIDR permitted to SSH into the Public EC2 instance.
+
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: vockey
+    Description: Name of an existing EC2 Key Pair (AWS Academy Learner Lab default is vockey).
+
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues:
+      - t2.micro
+      - t3.micro
+      - t3.small
+    Description: EC2 instance type for Public and Private instances.
+
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: SSM parameter resolving to the latest Amazon Linux 2023 AMI in the current region.
+
+Resources:
+  VpcStack:
+    Type: AWS::CloudFormation::Stack
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: modular network foundation (VPC, Public/Private Subnets, IGW, Default SG)
+        must:
+          - created before NAT Gateway, Route Tables, Security Groups, and EC2 stacks
+        mutable: change-with-constraints
+    Properties:
+      TemplateURL: ./nested/vpc.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        VpcCidr: !Ref VpcCidr
+        PublicSubnetCidr: !Ref PublicSubnetCidr
+        PrivateSubnetCidr: !Ref PrivateSubnetCidr
+      Tags:
+        - Key: Course
+          Value: NT548
+        - Key: Lab
+          Value: Lab01
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  NatGatewayStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: VpcStack
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: provides outbound-only Internet access for Private Subnet resources via EIP + NAT GW
+        must:
+          - must reside in Public Subnet & wait for VPC IGW attachment
+        mutable: change-with-constraints
+    Properties:
+      TemplateURL: ./nested/nat-gateway.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+      Tags:
+        - Key: Course
+          Value: NT548
+        - Key: Lab
+          Value: Lab01
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RouteTablesStack:
+    Type: AWS::CloudFormation::Stack
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: separates Public (-> IGW) and Private (-> NAT GW) routing domains
+        must:
+          - associate Public RT with Public Subnet & Private RT with Private Subnet
+        mutable: change-with-constraints
+    Properties:
+      TemplateURL: ./nested/route-tables.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        VpcId: !GetAtt VpcStack.Outputs.VpcId
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcStack.Outputs.PrivateSubnetId
+        InternetGatewayId: !GetAtt VpcStack.Outputs.InternetGatewayId
+        NatGatewayId: !GetAtt NatGatewayStack.Outputs.NatGatewayId
+      Tags:
+        - Key: Course
+          Value: NT548
+        - Key: Lab
+          Value: Lab01
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  SecurityGroupsStack:
+    Type: AWS::CloudFormation::Stack
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: enforces least-privilege network rules for Bastion (Public EC2) and Private EC2
+        must:
+          - Public SG accepts SSH only from AllowedSshCidr (/32)
+          - Private SG accepts SSH/ICMP only from Public SG ID
+        mutable: review-required
+    Properties:
+      TemplateURL: ./nested/security-groups.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        VpcId: !GetAtt VpcStack.Outputs.VpcId
+        AllowedSshCidr: !Ref AllowedSshCidr
+      Tags:
+        - Key: Course
+          Value: NT548
+        - Key: Lab
+          Value: Lab01
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  Ec2Stack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: RouteTablesStack
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: deploys Bastion (Public EC2) and isolated Private EC2 after routing is ready
+        must:
+          - Private EC2 has no Public IP; enforce IMDSv2 + encrypted root EBS
+        mutable: free-to-tune
+    Properties:
+      TemplateURL: ./nested/ec2.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcStack.Outputs.PrivateSubnetId
+        PublicSecurityGroupId: !GetAtt SecurityGroupsStack.Outputs.PublicEC2SecurityGroupId
+        PrivateSecurityGroupId: !GetAtt SecurityGroupsStack.Outputs.PrivateEC2SecurityGroupId
+        KeyName: !Ref KeyName
+        InstanceType: !Ref InstanceType
+        AmiId: !Ref LatestAmiId
+      Tags:
+        - Key: Course
+          Value: NT548
+        - Key: Lab
+          Value: Lab01
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  VpcId:
+    Description: ID of the created VPC.
+    Value: !GetAtt VpcStack.Outputs.VpcId
+
+  DefaultSecurityGroupId:
+    Description: ID of the VPC Default Security Group.
+    Value: !GetAtt VpcStack.Outputs.DefaultSecurityGroupId
+
+  PublicSubnetId:
+    Description: ID of the Public Subnet.
+    Value: !GetAtt VpcStack.Outputs.PublicSubnetId
+
+  PrivateSubnetId:
+    Description: ID of the Private Subnet.
+    Value: !GetAtt VpcStack.Outputs.PrivateSubnetId
+
+  InternetGatewayId:
+    Description: ID of the Internet Gateway.
+    Value: !GetAtt VpcStack.Outputs.InternetGatewayId
+
+  NatGatewayId:
+    Description: ID of the NAT Gateway.
+    Value: !GetAtt NatGatewayStack.Outputs.NatGatewayId
+
+  NatGatewayPublicIp:
+    Description: Elastic IP address of the NAT Gateway.
+    Value: !GetAtt NatGatewayStack.Outputs.NatGatewayPublicIp
+
+  PublicRouteTableId:
+    Description: ID of the Public Route Table.
+    Value: !GetAtt RouteTablesStack.Outputs.PublicRouteTableId
+
+  PrivateRouteTableId:
+    Description: ID of the Private Route Table.
+    Value: !GetAtt RouteTablesStack.Outputs.PrivateRouteTableId
+
+  PublicEC2SecurityGroupId:
+    Description: ID of the Public EC2 Security Group.
+    Value: !GetAtt SecurityGroupsStack.Outputs.PublicEC2SecurityGroupId
+
+  PrivateEC2SecurityGroupId:
+    Description: ID of the Private EC2 Security Group.
+    Value: !GetAtt SecurityGroupsStack.Outputs.PrivateEC2SecurityGroupId
+
+  PublicEC2InstanceId:
+    Description: Instance ID of the Public EC2 (Bastion Host).
+    Value: !GetAtt Ec2Stack.Outputs.PublicEC2InstanceId
+
+  PublicEC2PublicIp:
+    Description: Public IPv4 address of the Public EC2 instance.
+    Value: !GetAtt Ec2Stack.Outputs.PublicEC2PublicIp
+
+  PrivateEC2InstanceId:
+    Description: Instance ID of the Private EC2 instance.
+    Value: !GetAtt Ec2Stack.Outputs.PrivateEC2InstanceId
+
+  PrivateEC2PrivateIp:
+    Description: Private IPv4 address of the Private EC2 instance.
+    Value: !GetAtt Ec2Stack.Outputs.PrivateEC2PrivateIp
+
