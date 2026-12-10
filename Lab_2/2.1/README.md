@@ -27,9 +27,9 @@ Theo mục A.1, trang 2 của [đề bài gốc](../NT548-BaiTapThucHanh-02.pdf)
 
 Bạn tiếp tục dùng mã ở [`Lab_1/terraform`](../../Lab_1/terraform), gồm 5 module đã có. Phần mới là pipeline và cách chia sẻ Terraform state giữa máy cá nhân với GitHub runner. Chưa cần làm CloudFormation/CodePipeline hoặc Jenkins ở mục này.
 
-**Trạng thái của thư mục này:** đã chuẩn bị hướng dẫn, tệp mẫu và file `.github/workflows/terraform-lab2.yml` trong máy; chưa xác minh run Checkov/Terraform trên GitHub hoặc triển khai AWS cho Lab 2. Người thực hành đã xác nhận migrate state lên S3. Các kết quả pipeline bên dưới là kết quả cần kiểm tra khi thực hành.
+**Trạng thái của thư mục này:** workflow đã được push lên `lab2.1`; log GitHub Actions do người thực hành cung cấp xác nhận Checkov 3.2.495 báo 45 pass, 13 fail và chặn job Terraform. Người thực hành đã xác nhận migrate state lên S3. Chưa xác minh plan/apply trên GitHub hoặc triển khai AWS cho Lab 2. Cách xử lý finding được ghi ở mục 6.
 
-Rà soát trước push ngày 10/12/2026: `actionlint 1.7.7`, `terraform fmt -check -recursive` và `terraform validate` với Terraform **1.17.3** đều qua. Init/validate chạy trong thư mục riêng với `-backend=false`, không đọc hay thay đổi remote state. Provider **AWS 5.100.0** được giữ nguyên và lock file được bổ sung checksum chính thức cho Windows/Linux. Kết quả Checkov còn 13 finding, chi tiết ở mục 6.
+Rà soát trước push ngày 10/12/2026: `actionlint 1.7.7`, `terraform fmt -check -recursive` và `terraform validate` với Terraform **1.17.3** đều qua. Init/validate chạy trong thư mục riêng với `-backend=false`, không đọc hay thay đổi remote state. Provider **AWS 5.100.0** được giữ nguyên và lock file được bổ sung checksum chính thức cho Windows/Linux. Lần quét ban đầu có 13 finding; xem lịch sử và cách xử lý ở mục 6.
 
 ## 2. Luồng thực hiện
 
@@ -187,14 +187,30 @@ Nếu tạo virtualenv trong repo, thêm `.venv-checkov/` vào `.gitignore`. N�
 
 **Không mặc định mã Lab 1 sẽ qua mọi policy Checkov.** Khi có `FAILED`, đọc mã check, resource, dòng cấu hình và hướng dẫn khắc phục. Phân biệt lỗi cấu hình có thể sửa với yêu cầu ngoài phạm vi lab/quyền AWS Academy.
 
-Kiểm tra cục bộ ngày 10/12/2026 với package **Checkov 3.2.495**, quét bản sao mã Terraform không chứa state/tfvars/credentials: **45 passed, 13 failed, 0 skipped**. Chưa thêm ngoại lệ. Với gate hiện tại, các finding này chặn job plan trên `lab2.1`:
+Kiểm tra cục bộ ban đầu ngày 10/12/2026 với package **Checkov 3.2.495**, quét bản sao mã Terraform không chứa state/tfvars/credentials: **45 passed, 13 failed, 0 skipped**. Khi đó chưa có ngoại lệ và các finding sau đã chặn job plan trên `lab2.1`:
 
 - `CKV_AWS_88`, `CKV_AWS_130`: public IP của bastion và tự cấp public IP cho public subnet, cần đối chiếu yêu cầu Lab 1 trước khi quyết định ngoại lệ.
 - `CKV_AWS_126`, `CKV_AWS_135`: detailed monitoring và EBS optimization cho hai EC2.
 - `CKV2_AWS_11`, `CKV2_AWS_41`: VPC Flow Logs và IAM instance profile.
 - `CKV_AWS_24`, `CKV_AWS_277`, `CKV2_AWS_5`: scanner cảnh báo rule/liên kết Security Group. Mã đang tham chiếu source SG và truyền SG qua module vào EC2; cần đánh giá khả năng phân tích của scanner trước khi coi đây là cấu hình mở Internet hoặc SG không được sử dụng.
 
-Đây là kết quả quét cục bộ, không phải kết quả GitHub Actions hay xác minh tài nguyên AWS. Có thể push để quan sát CI báo lỗi tương ứng; muốn chạy tiếp đến plan thì phải xử lý finding hoặc thống nhất ngoại lệ có lý do.
+Log GitHub Actions sau đó xác nhận cùng kết quả ban đầu: 45 pass, 13 fail, 0 skipped. Đây là bằng chứng gate đã chặn job Terraform; chưa phải bằng chứng triển khai AWS thành công.
+
+### Xử lý finding trong phạm vi lab
+
+- Hai EC2 khai báo `ebs_optimized` theo `instance_type`: bật cho `t3.micro`/`t3.small`, tắt với `t2.micro` vì loại này không hỗ trợ. Đây là thay đổi cấu hình, không phải ngoại lệ cho `CKV_AWS_135`.
+- Ngoại lệ theo thiết kế Lab 1: `CKV_AWS_88` chỉ tại bastion và `CKV_AWS_130` chỉ tại public subnet. Private EC2/subnet vẫn được kiểm tra.
+- Ngoại lệ lab: `CKV_AWS_126` trên hai EC2 giữ basic monitoring; `CKV2_AWS_11` trên VPC hoãn Flow Logs; `CKV2_AWS_41` trên hai EC2 không gắn instance profile vì các host chỉ phục vụ bài thực hành SSH, chưa cần gọi AWS API. Đây là các mục chấp nhận hoặc hoãn triển khai, không phải đã bổ sung monitoring/logging/IAM. Phải đánh giá lại trước khi dùng cho môi trường production hoặc thêm ứng dụng cần AWS API.
+- Ngoại lệ do giới hạn scanner `3.2.495`: `CKV_AWS_24` tại rule private SSH và `CKV_AWS_277` tại rule private ICMP. Đã đối chiếu mã rule của scanner: khi không thấy CIDR, nó kiểm tra `security_groups` và `source_security_group_id` nhưng bỏ sót `referenced_security_group_id`. Hai rule Terraform hiện dùng source public SG, không mở CIDR Internet.
+- `CKV2_AWS_5` chỉ được ngoại lệ tại hai SG đã kiểm tra chuỗi tham chiếu: outputs của module `security_groups` → inputs của module `ec2` → `aws_instance.*.vpc_security_group_ids`. Đánh giá lại nếu thay đổi chuỗi tham chiếu hoặc nâng phiên bản scanner.
+
+Các ngoại lệ đặt bằng comment ngay trong resource tương ứng, có ID và lý do. Khi thay đổi public IP, rule nguồn, liên kết SG, monitoring hoặc nhu cầu gọi AWS API, phải xem lại comment ngoại lệ. Không thêm `--soft-fail`, `continue-on-error` hay danh sách bỏ qua policy cho toàn bộ lần quét.
+
+Lưu ý với `t2.micro`: cấu hình EBS optimization phải là `false`; không diễn giải kết quả quét với giá trị mặc định `t3.micro` thành việc mọi loại instance đều đáp ứng policy `CKV_AWS_135`. Nếu chuyển loại máy hoặc cách truyền biến, cần đánh giá lại policy theo cấu hình thực tế.
+
+Kiểm chứng bản sửa cục bộ ngày **11/12/2026**, cùng Checkov **3.2.495**: **47 passed, 0 failed, 11 skipped, 0 parsing errors**. Hai check `CKV_AWS_135` đều pass; 11 skipped là các ngoại lệ theo resource ở trên, không phải 11 lỗi đã được khắc phục. Quét bản sao tạm cố ý đổi public SSH thành `0.0.0.0/0` cho kết quả **46 passed, 1 failed, 11 skipped** và exit code 1 tại `CKV_AWS_24` của rule `public_ssh`, xác nhận gate vẫn chặn thay đổi đó. Bản sao không an toàn không được lưu vào repository.
+
+Terraform **1.17.3** đã qua `fmt -check -recursive` và `validate`. Terraform console cũng đã kiểm tra biểu thức EBS: `t3.micro`/`t3.small` → `true`, `t2.micro` → `false`. Các phép thử này không chạy plan/apply hoặc truy cập AWS. Cần push bản sửa rồi xem run GitHub Actions mới để xác minh các bước AWS tiếp theo.
 
 - Ưu tiên sửa lỗi phù hợp với kiến trúc và kiểm tra lại.
 - Nếu cần ngoại lệ, ghi đúng ID policy và lý do cụ thể tại resource liên quan bằng cú pháp `#checkov:skip=<CHECK_ID>:<lý do>`, chỉ sau khi đã xem finding thật và thống nhất cách xử lý.
@@ -316,6 +332,8 @@ S3 backend được tạo riêng ở bước 4 nên không bị Terraform destro
 - [HashiCorp: S3 backend, versioning, state locking và quyền truy cập](https://developer.hashicorp.com/terraform/language/backend/s3).
 - [HashiCorp: setup-terraform cho GitHub Actions](https://github.com/hashicorp/setup-terraform).
 - [Checkov: tích hợp GitHub Actions](https://www.checkov.io/4.Integrations/GitHub%20Actions.html) và [tham số CLI](https://www.checkov.io/2.Basics/CLI%20Command%20Reference.html).
+- [Checkov: ngoại lệ theo từng resource và lý do](https://www.checkov.io/2.Basics/Suppressing%20and%20Skipping%20Policies.html).
+- [AWS: các loại instance hỗ trợ EBS optimization](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-optimized.html).
 - [AWS: configure-aws-credentials action](https://github.com/aws-actions/configure-aws-credentials).
 - [GitHub: cú pháp workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax).
 

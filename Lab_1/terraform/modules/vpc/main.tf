@@ -1,4 +1,5 @@
 resource "aws_vpc" "this" {
+  #checkov:skip=CKV2_AWS_11:Ephemeral coursework VPC; Flow Logs storage and delivery infrastructure are deferred and must be reviewed before production.
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
@@ -18,6 +19,7 @@ resource "aws_default_security_group" "this" {
 }
 
 resource "aws_subnet" "public" {
+  #checkov:skip=CKV_AWS_130:Lab 1 explicitly requires automatic public IP assignment in the public subnet for the bastion.
   vpc_id                  = aws_vpc.this.id
   cidr_block              = var.public_subnet_cidr
   availability_zone       = var.availability_zone

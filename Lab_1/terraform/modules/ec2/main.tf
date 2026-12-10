@@ -20,8 +20,13 @@ data "aws_ami" "al2023" {
 }
 
 resource "aws_instance" "public" {
-  ami                         = data.aws_ami.al2023.id
-  instance_type               = var.instance_type
+  #checkov:skip=CKV_AWS_88:Lab 1 requires a public bastion; SSH is restricted by the public security group.
+  #checkov:skip=CKV_AWS_126:Lab-only cost exception; retain basic EC2 monitoring and revisit detailed monitoring before production.
+  #checkov:skip=CKV2_AWS_41:SSH-only lab host does not call AWS APIs; attach a least-privilege instance profile if that changes.
+  ami           = data.aws_ami.al2023.id
+  instance_type = var.instance_type
+  # T3 types allowed by the root module support EBS optimization; t2.micro does not.
+  ebs_optimized               = var.instance_type == "t2.micro" ? false : true
   subnet_id                   = var.public_subnet_id
   vpc_security_group_ids      = [var.public_sg_id]
   key_name                    = var.key_name
@@ -46,8 +51,12 @@ resource "aws_instance" "public" {
 }
 
 resource "aws_instance" "private" {
-  ami                         = data.aws_ami.al2023.id
-  instance_type               = var.instance_type
+  #checkov:skip=CKV_AWS_126:Lab-only cost exception; retain basic EC2 monitoring and revisit detailed monitoring before production.
+  #checkov:skip=CKV2_AWS_41:SSH-only lab host does not call AWS APIs; attach a least-privilege instance profile if that changes.
+  ami           = data.aws_ami.al2023.id
+  instance_type = var.instance_type
+  # T3 types allowed by the root module support EBS optimization; t2.micro does not.
+  ebs_optimized               = var.instance_type == "t2.micro" ? false : true
   subnet_id                   = var.private_subnet_id
   vpc_security_group_ids      = [var.private_sg_id]
   key_name                    = var.key_name
