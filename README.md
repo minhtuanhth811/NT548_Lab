@@ -8,3 +8,5 @@ Kho lưu trữ mã nguồn các bài tập thực hành môn **Công nghệ DevO
 | Bài Lab   | Chủ đề                                                                       | Công nghệ chính                                                                              | Tài liệu hướng dẫn              |
 | :--------- | :------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------- | :----------------------------------- |
 | **Lab 01** | Dùng Terraform và CloudFormation để quản lý và triển khai hạ tầng AWS | Terraform Modules, AWS CloudFormation Nested Stacks, AWS VPC, NAT Gateway, EC2, Security Groups | [Lab_1/README.md](./Lab_1/README.md) |
+
+- **Lab 02:** [Tổng quan bài thực hành](./Lab_2/README.md). Hướng dẫn chi tiết hiện có: [Phần 2.1 - Terraform + GitHub Actions + Checkov](./Lab_2/2.1/README.md), kế thừa mã Terraform của Lab 1.

@@ -1,0 +1,147 @@
+name: Lab 2 - Terraform and Checkov
+
+on:
+  push:
+    branches: [main, lab2.1]
+    paths:
+      - 'Lab_1/terraform/**'
+      - '.github/workflows/terraform-lab2.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Lab_1/terraform/**'
+      - '.github/workflows/terraform-lab2.yml'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Terraform operation
+        type: choice
+        required: true
+        default: plan
+        options: [plan, apply, destroy]
+
+permissions:
+  contents: read
+
+# One state is shared by all runs. Never cancel a running apply/destroy.
+concurrency:
+  group: nt548-lab2-terraform
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Cleanup remains possible when a new security finding blocks deployment.
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.operation != 'destroy' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: Lab_1/terraform
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Terraform format
+        run: terraform fmt -check -recursive
+      - name: Initialize providers without AWS state access
+        run: terraform init -backend=false -input=false -lockfile=readonly
+      - name: Terraform validate
+        run: terraform validate -no-color
+      - name: Install Checkov
+        run: python -m pip install checkov==3.2.495
+      - name: Check Terraform security
+        run: |
+          set -euo pipefail
+          checkov --version
+          checkov -d . --framework terraform --compact 2>&1 | tee checkov-report.txt
+      - name: Save Checkov report even when checks fail
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkov-report
+          path: Lab_1/terraform/checkov-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+  terraform:
+    needs: checks
+    if: >-
+      ${{ always() &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/lab2.1' &&
+            needs.checks.result == 'success') ||
+           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+            (needs.checks.result == 'success' || inputs.operation == 'destroy'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_KEY: ${{ vars.TF_STATE_KEY }}
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_allowed_ssh_cidr: ${{ vars.ALLOWED_SSH_CIDR }}
+      TF_VAR_key_name: ${{ vars.EC2_KEY_NAME || 'vockey' }}
+      TF_VAR_instance_type: ${{ vars.EC2_INSTANCE_TYPE || 't3.micro' }}
+      TF_VAR_project_name: ${{ vars.TF_PROJECT_NAME || 'nt548-lab01-tf' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: Lab_1/terraform
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+      - name: Check required configuration
+        run: |
+          set -euo pipefail
+          test -f backend.tf
+          : "${AWS_REGION:?Set AWS_REGION repository variable}"
+          : "${TF_STATE_BUCKET:?Set TF_STATE_BUCKET repository variable}"
+          : "${TF_STATE_KEY:?Set TF_STATE_KEY repository variable}"
+          : "${TF_VAR_allowed_ssh_cidr:?Set ALLOWED_SSH_CIDR repository variable}"
+      - name: Authenticate with temporary AWS Academy credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Verify AWS session
+        run: aws sts get-caller-identity --query Arn --output text
+      - name: Initialize shared state
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=$TF_STATE_KEY" \
+            -backend-config="region=$AWS_REGION"
+      - name: Plan deployment
+        if: ${{ inputs.operation != 'destroy' }}
+        run: terraform plan -input=false -no-color -lock-timeout=5m -out=tfplan
+      - name: Apply the saved plan
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'apply' }}
+        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
+      - name: Deployment outputs
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'apply' }}
+        run: terraform output -no-color
+      - name: Plan cleanup
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'destroy' }}
+        run: terraform plan -destroy -input=false -no-color -lock-timeout=5m -out=destroy.tfplan
+      - name: Apply cleanup plan
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'destroy' }}
+        run: terraform apply -input=false -no-color -lock-timeout=5m destroy.tfplan

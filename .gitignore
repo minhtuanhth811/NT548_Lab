@@ -11,6 +11,11 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 .terraform.lock.hcl
+!Lab_1/terraform/.terraform.lock.hcl
+*.tfplan
+tfplan
+checkov-report.txt
+.venv-checkov/
 .terraformrc
 terraform.rc
 
