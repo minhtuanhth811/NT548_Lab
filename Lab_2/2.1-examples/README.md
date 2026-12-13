@@ -1,6 +1,8 @@
 # NT548 - Phần 2.1: Terraform + GitHub Actions + Checkov
 
-[Về tổng quan Lab 2](../README.md) · [Tệp mẫu phần 2.1](../2.1-examples/)
+[Về tổng quan Lab 2](../README.md) · [Tệp mẫu S3 backend](./backend.tf.example) · [Tệp mẫu workflow](./terraform-lab2.yml.example)
+
+Hướng dẫn và tệp mẫu phần 2.1 được gom trong thư mục này trên nhánh `lab2.1`. Phần này kế thừa và điều chỉnh Terraform của Lab 1; xem [trang chính](../../README.md) để chọn đúng nhánh hoặc chuyển sang phần 2.3.
 
 ## Mục lục
 

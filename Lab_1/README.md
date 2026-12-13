@@ -1,5 +1,8 @@
 # NT548 - Bài Tập Thực Hành 01: Dùng Terraform và CloudFormation để Quản lý và Triển khai Hạ tầng AWS
 
+> **Chọn đúng phiên bản bài lab:** bản Lab 1 gốc nằm trên [`main`](https://github.com/minhtuanhth811/NT548_Lab/blob/main/Lab_1/README.md). Các nhánh kế thừa có thể đã cải tiến hoặc sửa đổi mã để phục vụ bài sau; repository tách nhánh để giữ nội dung của từng bài. Xem [trang điều hướng chung](../README.md) trước khi thực hành.
+
+
 Triển khai tự động kiến trúc mạng AWS theo mô hình **Infrastructure as Code (IaC)** với đầy đủ 2 công cụ **Terraform** (tổ chức theo **Terraform Modules**) và **AWS CloudFormation** (tổ chức theo **Nested Stacks**), đi kèm bộ kiểm thử tự động kiểm chứng từng dịch vụ.
 
 ---
