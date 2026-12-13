@@ -18,10 +18,11 @@ for svc in product order gateway; do
             --cov-report="xml:../../reports/coverage-${svc}.xml"
     )
     "${PYTHON_BIN}" - "reports/coverage-${svc}.xml" "services/${svc}-service/app/" <<'PY'
-import pathlib, sys
+import pathlib, re, sys
 cov_file = pathlib.Path(sys.argv[1])
 prefix = sys.argv[2]
 text = cov_file.read_text(encoding="utf-8")
+text = re.sub(r"<source>.*?</source>", "<source>.</source>", text)
 text = text.replace('filename="', f'filename="{prefix}')
 cov_file.write_text(text, encoding="utf-8")
 PY
