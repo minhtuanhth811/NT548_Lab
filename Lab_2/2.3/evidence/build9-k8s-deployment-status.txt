@@ -1,0 +1,20 @@
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS        IMAGES                                                       SELECTOR
+deployment.apps/gateway-service   2/2     2            2           4m47s   gateway-service   k3d-lab23-registry.localhost:15000/gateway-service:build-9   app=gateway-service
+deployment.apps/order-service     1/1     1            1           4m47s   order-service     k3d-lab23-registry.localhost:15000/order-service:build-9     app=order-service
+deployment.apps/product-service   2/2     2            2           4m47s   product-service   k3d-lab23-registry.localhost:15000/product-service:build-9   app=product-service
+
+NAME                                   READY   STATUS        RESTARTS   AGE    IP           NODE                 NOMINATED NODE   READINESS GATES
+pod/gateway-service-757bcb6b96-h2hb4   1/1     Running       0          9s     10.42.0.45   k3d-lab23-server-0   <none>           <none>
+pod/gateway-service-757bcb6b96-n7n4g   1/1     Running       0          20s    10.42.0.43   k3d-lab23-server-0   <none>           <none>
+pod/order-service-67f494f7cf-chlsl     1/1     Running       0          20s    10.42.0.42   k3d-lab23-server-0   <none>           <none>
+pod/product-service-557fcbc745-dg4dk   1/1     Terminating   0          100s   10.42.0.33   k3d-lab23-server-0   <none>           <none>
+pod/product-service-b9b7f7d74-dxghw    1/1     Running       0          10s    10.42.0.44   k3d-lab23-server-0   <none>           <none>
+pod/product-service-b9b7f7d74-z5hgv    1/1     Running       0          20s    10.42.0.41   k3d-lab23-server-0   <none>           <none>
+
+NAME                      TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/gateway-service   ClusterIP   10.43.74.237    <none>        8000/TCP   4m47s   app=gateway-service
+service/order-service     ClusterIP   10.43.138.168   <none>        8002/TCP   4m47s   app=order-service
+service/product-service   ClusterIP   10.43.94.148    <none>        8001/TCP   4m47s   app=product-service
+
+NAME                                        CLASS     HOSTS   ADDRESS      PORTS   AGE
+ingress.networking.k8s.io/gateway-ingress   traefik   *       172.18.0.4   80      4m47s

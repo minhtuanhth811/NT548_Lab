@@ -1,0 +1,16 @@
+
+Report Summary
+
+┌──────────────────────────────────┬──────┬─────────────────┬─────────┐
+│              Target              │ Type │ Vulnerabilities │ Secrets │
+├──────────────────────────────────┼──────┼─────────────────┼─────────┤
+│ gateway-service/requirements.txt │ pip  │        0        │    -    │
+├──────────────────────────────────┼──────┼─────────────────┼─────────┤
+│ order-service/requirements.txt   │ pip  │        0        │    -    │
+├──────────────────────────────────┼──────┼─────────────────┼─────────┤
+│ product-service/requirements.txt │ pip  │        0        │    -    │
+└──────────────────────────────────┴──────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+

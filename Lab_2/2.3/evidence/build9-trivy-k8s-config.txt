@@ -1,0 +1,20 @@
+
+Report Summary
+
+┌──────────────────────┬────────────┬───────────────────┐
+│        Target        │    Type    │ Misconfigurations │
+├──────────────────────┼────────────┼───────────────────┤
+│ gateway-service.yaml │ kubernetes │         0         │
+├──────────────────────┼────────────┼───────────────────┤
+│ ingress.yaml         │ kubernetes │         0         │
+├──────────────────────┼────────────┼───────────────────┤
+│ namespace.yaml       │ kubernetes │         0         │
+├──────────────────────┼────────────┼───────────────────┤
+│ order-service.yaml   │ kubernetes │         0         │
+├──────────────────────┼────────────┼───────────────────┤
+│ product-service.yaml │ kubernetes │         0         │
+└──────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
