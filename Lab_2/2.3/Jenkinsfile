@@ -39,23 +39,7 @@ pipeline {
         stage('Unit Test & Coverage') {
             steps {
                 dir("${APP_DIR}") {
-                    sh '''
-                        set -euo pipefail
-                        mkdir -p reports
-                        for svc in product order gateway; do
-                            svc_dir="services/${svc}-service"
-                            echo "=== Running pytest for ${svc}-service ==="
-                            (
-                                cd "${svc_dir}"
-                                PYTHONPATH=. "${PYTEST_BIN}" -v \
-                                    --junitxml="../../reports/junit-${svc}.xml" \
-                                    --cov=app \
-                                    --cov-report=term-missing \
-                                    --cov-report="xml:../../reports/coverage-${svc}.xml"
-                            )
-                            sed -i "s|filename=\"|filename=\"services/${svc}-service/app/|g" "reports/coverage-${svc}.xml"
-                        done
-                    '''
+                    sh 'bash ci/scripts/run-tests.sh'
                 }
             }
             post {
