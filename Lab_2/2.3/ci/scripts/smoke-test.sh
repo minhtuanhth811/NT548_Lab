@@ -6,18 +6,22 @@ BASE_URL="${BASE_URL%/}"
 
 echo "==> Running end-to-end microservices smoke test against ${BASE_URL}"
 
-echo "[1/4] Checking Gateway & downstream service health (waiting for K8s endpoint sync)..."
-HEALTH_OK=0
-for attempt in $(seq 1 10); do
-    HEALTH_JSON="$(curl -fsS "${BASE_URL}/health" || true)"
+echo "[1/4] Checking Gateway & downstream service health (waiting for 3 consecutive healthy probes)..."
+CONSECUTIVE_OK=0
+for attempt in $(seq 1 15); do
+    HEALTH_JSON="$(curl -fsS "${BASE_URL}/health" 2>/dev/null || true)"
     echo "      [attempt ${attempt}] ${HEALTH_JSON}"
     if echo "${HEALTH_JSON}" | jq -e '.status == "ok" and .downstream["product-service"] == "up" and .downstream["order-service"] == "up"' >/dev/null 2>&1; then
-        HEALTH_OK=1
-        break
+        CONSECUTIVE_OK=$((CONSECUTIVE_OK + 1))
+        if [ "${CONSECUTIVE_OK}" -ge 3 ]; then
+            break
+        fi
+    else
+        CONSECUTIVE_OK=0
     fi
     sleep 2
 done
-test "${HEALTH_OK}" -eq 1
+test "${CONSECUTIVE_OK}" -ge 3
 
 echo "[2/4] Listing products through Gateway -> Product Service..."
 PRODUCTS_JSON="$(curl -fsS "${BASE_URL}/api/products")"
