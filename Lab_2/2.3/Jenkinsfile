@@ -53,13 +53,7 @@ pipeline {
                                     --cov-report=term-missing \
                                     --cov-report="xml:../../reports/coverage-${svc}.xml"
                             )
-                            "${PYTHON_BIN}" -c "
-import pathlib
-p = pathlib.Path('reports/coverage-${svc}.xml')
-text = p.read_text(encoding='utf-8')
-text = text.replace('filename=\"', 'filename=\"services/${svc}-service/app/')
-p.write_text(text, encoding='utf-8')
-"
+                            sed -i "s|filename=\"|filename=\"services/${svc}-service/app/|g" "reports/coverage-${svc}.xml"
                         done
                     '''
                 }
