@@ -1,5 +1,9 @@
 # NT548 - Bài thực hành 02 - Phần 2.3: CI/CD Microservices với Jenkins, SonarQube, Trivy, Docker và Kubernetes
 
+[Về tổng quan Lab 2](../README.md) · [Trang chính](../../README.md) · [Phần 2.1 trên nhánh lab2.1](https://github.com/minhtuanhth811/NT548_Lab/tree/lab2.1/Lab_2/2.1-examples)
+
+Thực hành phần này trên nhánh `lab2.3`. Các bài có thể kế thừa nhau nhưng được tách nhánh để giữ nội dung và các cải tiến, sửa đổi của từng phần. Môi trường Jenkins/k3d bên dưới có cấu hình và bằng chứng kiểm thử riêng; kết quả ở một commit không mặc định xác nhận các thay đổi sau đó.
+
 Tài liệu này hướng dẫn cài đặt môi trường, vận hành pipeline CI/CD và kiểm chứng kết quả triển khai cho **Câu 3 (4 điểm)** của Bài thực hành 02.
 
 ---
