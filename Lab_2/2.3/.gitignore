@@ -1,0 +1,14 @@
+# Python caches & coverage
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+coverage.xml
+junit.xml
+
+# Local runtime artifacts (secrets / kubeconfig / temporary dumps)
+ci/runtime/
+*.kubeconfig
+.env
+.env.*
+!.env.example

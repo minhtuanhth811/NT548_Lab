@@ -1,0 +1,52 @@
+FROM jenkins/jenkins:lts-jdk17
+
+USER root
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       ca-certificates \
+       curl \
+       gnupg \
+       jq \
+       python3 \
+       python3-pip \
+       python3-venv \
+       unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Docker CLI (static binary, works seamlessly with Docker Desktop socket)
+ARG DOCKER_VERSION=27.5.1
+RUN curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_VERSION}.tgz" \
+    | tar -xz --strip-components=1 -C /usr/local/bin docker/docker \
+    && chmod +x /usr/local/bin/docker
+
+# Install kubectl
+ARG KUBECTL_VERSION=v1.31.4
+RUN curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl \
+    && chmod +x /usr/local/bin/kubectl
+
+# Install Trivy
+ARG TRIVY_VERSION=0.77.0
+RUN curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+    | tar -xz -C /usr/local/bin trivy \
+    && chmod +x /usr/local/bin/trivy
+
+# Install SonarScanner CLI
+ARG SONAR_SCANNER_VERSION=6.2.1.4610
+RUN curl -fsSL "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-${SONAR_SCANNER_VERSION}-linux-x64.zip" -o /tmp/sonar-scanner.zip \
+    && unzip -q /tmp/sonar-scanner.zip -d /opt \
+    && mv "/opt/sonar-scanner-${SONAR_SCANNER_VERSION}-linux-x64" /opt/sonar-scanner \
+    && ln -s /opt/sonar-scanner/bin/sonar-scanner /usr/local/bin/sonar-scanner \
+    && rm -f /tmp/sonar-scanner.zip
+
+# Pre-create Python test virtualenv for fast deterministic pytest runs
+COPY services/requirements-test.txt /tmp/requirements-test.txt
+RUN python3 -m venv /opt/test-venv \
+    && /opt/test-venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /opt/test-venv/bin/pip install --no-cache-dir -r /tmp/requirements-test.txt \
+    && rm -f /tmp/requirements-test.txt
+
+# Pre-install Jenkins plugins
+COPY ci/jenkins/plugins.txt /usr/share/jenkins/ref/plugins.txt
+RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt \
+    && git config --system --add safe.directory '*'

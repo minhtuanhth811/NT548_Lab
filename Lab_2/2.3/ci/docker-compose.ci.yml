@@ -1,0 +1,53 @@
+services:
+  sonarqube:
+    image: sonarqube:lts-community
+    container_name: lab23-sonarqube
+    ports:
+      - "127.0.0.1:19000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_WEB_JAVAOPTS: "-Xmx512m -Xms128m"
+      SONAR_CE_JAVAOPTS: "-Xmx512m -Xms128m"
+      SONAR_SEARCH_JAVAOPTS: "-Xmx512m -Xms256m"
+    volumes:
+      - lab23_sonarqube_data:/opt/sonarqube/data
+      - lab23_sonarqube_extensions:/opt/sonarqube/extensions
+      - lab23_sonarqube_logs:/opt/sonarqube/logs
+    networks:
+      - k3d-lab23
+    restart: unless-stopped
+
+  jenkins:
+    build:
+      context: ..
+      dockerfile: ci/Dockerfile.jenkins
+    image: nt548-lab23-jenkins:latest
+    container_name: lab23-jenkins
+    user: "0:0"
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx512m -Xms256m"
+      CASC_JENKINS_CONFIG: "/var/jenkins_home/casc_configs/casc.yaml"
+      JENKINS_ADMIN_PASSWORD: "${JENKINS_ADMIN_PASSWORD:-admin123}"
+      SONAR_TOKEN: "${SONAR_TOKEN:-}"
+      KUBECONFIG: "/kube/config"
+    volumes:
+      - lab23_jenkins_home:/var/jenkins_home
+      - ./jenkins/casc.yaml:/var/jenkins_home/casc_configs/casc.yaml:ro
+      - ./runtime/kubeconfig:/kube/config:ro
+      - ../../..:/repo:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - k3d-lab23
+    restart: unless-stopped
+
+volumes:
+  lab23_jenkins_home:
+  lab23_sonarqube_data:
+  lab23_sonarqube_extensions:
+  lab23_sonarqube_logs:
+
+networks:
+  k3d-lab23:
+    external: true
