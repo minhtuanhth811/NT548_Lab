@@ -23,13 +23,28 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: tls
+          secret:
+            secretName: product-service-tls
+            defaultMode: 0440
       containers:
         - name: product-service
           image: k3d-lab23-registry.localhost:15000/product-service:1.0.0
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/lab23/tls
+              readOnly: true
           imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "app.main:app"]
+          args:
+            - --host=0.0.0.0
+            - --port=8001
+            - --ssl-certfile=/etc/lab23/tls/tls.crt
+            - --ssl-keyfile=/etc/lab23/tls/tls.key
           ports:
             - containerPort: 8001
-              name: http
+              name: https
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -45,12 +60,14 @@ spec:
               memory: 192Mi
           readinessProbe:
             httpGet:
+              scheme: HTTPS
               path: /health
               port: 8001
             initialDelaySeconds: 5
             periodSeconds: 5
           livenessProbe:
             httpGet:
+              scheme: HTTPS
               path: /health
               port: 8001
             initialDelaySeconds: 10
@@ -68,6 +85,6 @@ spec:
   selector:
     app: product-service
   ports:
-    - name: http
+    - name: https
       port: 8001
       targetPort: 8001

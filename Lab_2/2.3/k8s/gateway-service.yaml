@@ -23,15 +23,25 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: trust
+          configMap:
+            name: lab23-internal-ca
       containers:
         - name: gateway-service
           image: k3d-lab23-registry.localhost:15000/gateway-service:1.0.0
+          volumeMounts:
+            - name: trust
+              mountPath: /etc/lab23/ca
+              readOnly: true
           imagePullPolicy: IfNotPresent
           env:
+            - name: SSL_CERT_FILE
+              value: /etc/lab23/ca/ca.crt
             - name: PRODUCT_SERVICE_URL
-              value: http://product-service:8001
+              value: https://product-service:8001
             - name: ORDER_SERVICE_URL
-              value: http://order-service:8002
+              value: https://order-service:8002
           ports:
             - containerPort: 8000
               name: http

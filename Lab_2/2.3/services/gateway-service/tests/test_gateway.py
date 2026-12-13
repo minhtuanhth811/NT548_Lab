@@ -3,9 +3,10 @@
 from unittest.mock import MagicMock, patch
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, downstream_url
 
 client = TestClient(app)
 
@@ -73,3 +74,10 @@ def test_gateway_list_orders_and_downstream_error() -> None:
     with patch("app.main.httpx.request", side_effect=httpx.ConnectError("refused")):
         err = client.get("/api/orders")
     assert err.status_code == 503
+
+
+@pytest.mark.parametrize("variable", ["PRODUCT_SERVICE_URL", "ORDER_SERVICE_URL"])
+def test_reject_http_override(monkeypatch, variable):
+    monkeypatch.setenv(variable, "http://example.test")
+    with pytest.raises(ValueError, match="HTTPS"):
+        downstream_url(variable, "https://example.test")

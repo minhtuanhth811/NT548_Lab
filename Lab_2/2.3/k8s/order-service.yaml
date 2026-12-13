@@ -23,16 +23,39 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: trust
+          configMap:
+            name: lab23-internal-ca
+        - name: tls
+          secret:
+            secretName: order-service-tls
+            defaultMode: 0440
       containers:
         - name: order-service
           image: k3d-lab23-registry.localhost:15000/order-service:1.0.0
+          volumeMounts:
+            - name: trust
+              mountPath: /etc/lab23/ca
+              readOnly: true
+            - name: tls
+              mountPath: /etc/lab23/tls
+              readOnly: true
           imagePullPolicy: IfNotPresent
           env:
+            - name: SSL_CERT_FILE
+              value: /etc/lab23/ca/ca.crt
             - name: PRODUCT_SERVICE_URL
-              value: http://product-service:8001
+              value: https://product-service:8001
+          command: ["uvicorn", "app.main:app"]
+          args:
+            - --host=0.0.0.0
+            - --port=8002
+            - --ssl-certfile=/etc/lab23/tls/tls.crt
+            - --ssl-keyfile=/etc/lab23/tls/tls.key
           ports:
             - containerPort: 8002
-              name: http
+              name: https
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -48,12 +71,14 @@ spec:
               memory: 192Mi
           readinessProbe:
             httpGet:
+              scheme: HTTPS
               path: /health
               port: 8002
             initialDelaySeconds: 5
             periodSeconds: 5
           livenessProbe:
             httpGet:
+              scheme: HTTPS
               path: /health
               port: 8002
             initialDelaySeconds: 10
@@ -71,6 +96,6 @@ spec:
   selector:
     app: order-service
   ports:
-    - name: http
+    - name: https
       port: 8002
       targetPort: 8002

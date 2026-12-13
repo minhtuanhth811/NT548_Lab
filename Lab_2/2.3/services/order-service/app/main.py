@@ -9,7 +9,15 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="Order Service", version="1.0.0")
 
-PRODUCT_SERVICE_URL = os.getenv("PRODUCT_SERVICE_URL", "http://product-service:8001")
+
+def product_url() -> str:
+    url = httpx.URL(os.getenv("PRODUCT_SERVICE_URL", "https://product-service:8001"))
+    if url.scheme != "https" or not url.host:
+        raise ValueError("PRODUCT_SERVICE_URL must be an absolute HTTPS URL")
+    return str(url).rstrip("/")
+
+
+PRODUCT_SERVICE_URL = product_url()
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "3.0"))
 
 
@@ -40,7 +48,7 @@ def reset_orders() -> None:
 
 def fetch_product(product_id: str) -> Dict[str, Any]:
     """Query product-service over internal Kubernetes Service DNS."""
-    url = f"{PRODUCT_SERVICE_URL.rstrip('/')}/products/{product_id}"
+    url = f"{PRODUCT_SERVICE_URL}/products/{product_id}"
     try:
         response = httpx.get(url, timeout=REQUEST_TIMEOUT_SECONDS)
     except httpx.HTTPError as exc:

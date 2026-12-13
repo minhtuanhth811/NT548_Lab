@@ -25,9 +25,18 @@ Jenkins Pipeline (Lab_2/2.3/Jenkinsfile)
 ### Luồng giao tiếp giữa các microservices trong Kubernetes
 - **`gateway-service`** (`ClusterIP :8000`, `2 replicas`, exposed qua Traefik Ingress tại `http://127.0.0.1:18081`): nhận request từ bên ngoài (`/health`, `/api/products`, `/api/orders`) và chuyển tiếp tới các service nội bộ.
 - **`product-service`** (`ClusterIP :8001`, `2 replicas`): quản lý danh mục sản phẩm và tồn kho (`/products`, `/products/{id}`).
-- **`order-service`** (`ClusterIP :8002`, `1 replica`): nhận yêu cầu tạo đơn hàng, **gọi HTTP nội bộ sang `http://product-service:8001/products/{id}`** qua Kubernetes Service DNS để kiểm tra tồn kho và tính tổng tiền.
+- **`order-service`** (`ClusterIP :8002`, `1 replica`): nhận yêu cầu tạo đơn hàng, **gọi HTTPS nội bộ sang `https://product-service:8001/products/{id}`** qua Kubernetes Service DNS để kiểm tra tồn kho và tính tổng tiền.
 
 ---
+
+### HTTPS nội bộ sau Build #9
+
+Gateway gọi Product và Order qua HTTPS. Order cũng xác minh chứng chỉ của Product.
+Jenkins chạy `ci/scripts/ensure-tls.sh` để cấp chứng chỉ theo tên DNS của từng Service.
+Khóa riêng của CA chỉ tồn tại trong thư mục tạm. Mỗi máy chủ nhận khóa riêng qua Secret của mình.
+HTTPX dùng `SSL_CERT_FILE` trỏ tới chứng chỉ CA công khai trong ConfigMap `lab23-internal-ca`.
+Cổng HTTP bên ngoài dành cho demo local vẫn giữ nguyên. Số liệu Build #9 là kết quả trước khi bật TLS.
+Chứng chỉ có hạn 365 ngày. Với cụm lab tạm thời, hãy tạo lại môi trường trước khi hết hạn.
 
 ## 2. Cấu trúc thư mục
 

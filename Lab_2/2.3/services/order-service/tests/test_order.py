@@ -3,9 +3,10 @@
 from unittest.mock import MagicMock, patch
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, reset_orders
+from app.main import app, product_url, reset_orders
 
 client = TestClient(app)
 
@@ -77,3 +78,9 @@ def test_create_order_product_service_down() -> None:
             json={"product_id": "p-101", "quantity": 1, "customer_name": "Huy Pham"},
         )
     assert response.status_code == 503
+
+
+def test_reject_http_override(monkeypatch):
+    monkeypatch.setenv("PRODUCT_SERVICE_URL", "http://example.test")
+    with pytest.raises(ValueError, match="HTTPS"):
+        product_url()

@@ -148,15 +148,11 @@ pipeline {
                     sh '''
                         set -euo pipefail
                         kubectl apply -f k8s/namespace.yaml
-                        kubectl apply -f k8s/product-service.yaml
-                        kubectl apply -f k8s/order-service.yaml
-                        kubectl apply -f k8s/gateway-service.yaml
-                        kubectl apply -f k8s/ingress.yaml
-
+                        bash ci/scripts/ensure-tls.sh
                         for svc in product-service order-service gateway-service; do
-                            kubectl -n "${K8S_NAMESPACE}" set image "deployment/${svc}" \
-                                "${svc}=${REGISTRY}/${svc}:${IMAGE_TAG}"
+                            sed "s|image: .*${svc}:.*|image: ${REGISTRY}/${svc}:${IMAGE_TAG}|" "k8s/${svc}.yaml" | kubectl apply -f -
                         done
+                        kubectl apply -f k8s/ingress.yaml
 
                         for svc in product-service order-service gateway-service; do
                             kubectl -n "${K8S_NAMESPACE}" rollout status "deployment/${svc}" --timeout=120s
