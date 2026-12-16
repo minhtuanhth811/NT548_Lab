@@ -1,0 +1,33 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+    commands:
+      - python3 -m pip install --upgrade cfn-lint taskcat
+
+  pre_build:
+    commands:
+      - echo "Running CloudFormation lint checks"
+      - cfn-lint Lab_2/2.2/cloudformation/main.yaml
+      - cfn-lint Lab_2/2.2/cloudformation/nested/*.yaml
+
+  build:
+    commands:
+      - test -n "$CFN_TEMPLATE_BUCKET"
+      - test -n "$ALLOWED_SSH_CIDR"
+      - echo "Packaging nested CloudFormation templates"
+      - aws cloudformation package --template-file Lab_2/2.2/cloudformation/main.yaml --s3-bucket "$CFN_TEMPLATE_BUCKET" --s3-prefix cfn-templates --output-template-file packaged.yaml --region "$AWS_DEFAULT_REGION"
+      - echo "Running Taskcat against the packaged template"
+      - taskcat test run --config Lab_2/2.2/taskcat.yml
+      - printf '{\n  "Parameters": {\n    "ProjectName": "%s",\n    "AllowedSshCidr": "%s",\n    "KeyName": "%s",\n    "InstanceType": "%s"\n  }\n}\n' "$PROJECT_NAME" "$ALLOWED_SSH_CIDR" "$KEY_NAME" "$INSTANCE_TYPE" > template-config.json
+
+artifacts:
+  files:
+    - packaged.yaml
+    - template-config.json
+  discard-paths: yes

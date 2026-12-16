@@ -1,0 +1,13 @@
+project:
+  name: nt548-lab02-cfn
+  regions:
+    - us-east-1
+
+tests:
+  default:
+    template: packaged.yaml
+    parameters:
+      ProjectName: nt548-lab02-taskcat
+      AllowedSshCidr: 203.0.113.10/32
+      KeyName: vockey
+      InstanceType: t3.micro

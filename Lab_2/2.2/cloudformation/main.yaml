@@ -1,0 +1,101 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NT548 Lab 2.2 root stack for modular AWS infrastructure.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: nt548-lab02-cfn
+  VpcCidr:
+    Type: String
+    Default: 10.1.0.0/16
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.1.1.0/24
+  PrivateSubnetCidr:
+    Type: String
+    Default: 10.1.2.0/24
+  AllowedSshCidr:
+    Type: String
+    AllowedPattern: '^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)/32$'
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: vockey
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t2.micro, t3.micro, t3.small]
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  VpcStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/vpc.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        VpcCidr: !Ref VpcCidr
+        PublicSubnetCidr: !Ref PublicSubnetCidr
+        PrivateSubnetCidr: !Ref PrivateSubnetCidr
+
+  NatGatewayStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: VpcStack
+    Properties:
+      TemplateURL: ./nested/nat-gateway.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+
+  RouteTablesStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: NatGatewayStack
+    Properties:
+      TemplateURL: ./nested/route-tables.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        VpcId: !GetAtt VpcStack.Outputs.VpcId
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcStack.Outputs.PrivateSubnetId
+        InternetGatewayId: !GetAtt VpcStack.Outputs.InternetGatewayId
+        NatGatewayId: !GetAtt NatGatewayStack.Outputs.NatGatewayId
+
+  SecurityGroupsStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: VpcStack
+    Properties:
+      TemplateURL: ./nested/security-groups.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        VpcId: !GetAtt VpcStack.Outputs.VpcId
+        AllowedSshCidr: !Ref AllowedSshCidr
+
+  Ec2Stack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: RouteTablesStack
+    Properties:
+      TemplateURL: ./nested/ec2.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        PublicSubnetId: !GetAtt VpcStack.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcStack.Outputs.PrivateSubnetId
+        PublicSecurityGroupId: !GetAtt SecurityGroupsStack.Outputs.PublicSecurityGroupId
+        PrivateSecurityGroupId: !GetAtt SecurityGroupsStack.Outputs.PrivateSecurityGroupId
+        KeyName: !Ref KeyName
+        InstanceType: !Ref InstanceType
+        AmiId: !Ref LatestAmiId
+
+Outputs:
+  VpcId:
+    Value: !GetAtt VpcStack.Outputs.VpcId
+  NatGatewayId:
+    Value: !GetAtt NatGatewayStack.Outputs.NatGatewayId
+  PublicRouteTableId:
+    Value: !GetAtt RouteTablesStack.Outputs.PublicRouteTableId
+  PrivateRouteTableId:
+    Value: !GetAtt RouteTablesStack.Outputs.PrivateRouteTableId
+  PublicEC2InstanceId:
+    Value: !GetAtt Ec2Stack.Outputs.PublicEC2InstanceId
+  PrivateEC2InstanceId:
+    Value: !GetAtt Ec2Stack.Outputs.PrivateEC2InstanceId
