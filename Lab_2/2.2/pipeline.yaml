@@ -4,10 +4,10 @@ Description: NT548 Lab 2.2 CodeCommit, CodeBuild and CloudFormation pipeline.
 Parameters:
   RepositoryName:
     Type: String
-    Default: nt548-lab2-cfn
+    Default: NT548_Lab
   BranchName:
     Type: String
-    Default: main
+    Default: lab2.2
   ProjectName:
     Type: String
     Default: nt548-lab02-cfn

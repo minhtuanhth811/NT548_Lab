@@ -41,7 +41,6 @@ Resources:
 
   NatGatewayStack:
     Type: AWS::CloudFormation::Stack
-    DependsOn: VpcStack
     Properties:
       TemplateURL: ./nested/nat-gateway.yaml
       Parameters:
@@ -50,7 +49,6 @@ Resources:
 
   RouteTablesStack:
     Type: AWS::CloudFormation::Stack
-    DependsOn: NatGatewayStack
     Properties:
       TemplateURL: ./nested/route-tables.yaml
       Parameters:
@@ -63,7 +61,6 @@ Resources:
 
   SecurityGroupsStack:
     Type: AWS::CloudFormation::Stack
-    DependsOn: VpcStack
     Properties:
       TemplateURL: ./nested/security-groups.yaml
       Parameters:

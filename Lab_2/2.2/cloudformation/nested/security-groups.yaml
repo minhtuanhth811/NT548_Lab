@@ -22,6 +22,9 @@ Resources:
       SecurityGroupEgress:
         - IpProtocol: '-1'
           CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-public-sg'
 
   PrivateSecurityGroup:
     Type: AWS::EC2::SecurityGroup
@@ -40,6 +43,9 @@ Resources:
       SecurityGroupEgress:
         - IpProtocol: '-1'
           CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: !Sub '${ProjectName}-private-sg'
 
 Outputs:
   PublicSecurityGroupId: {Value: !Ref PublicSecurityGroup}
