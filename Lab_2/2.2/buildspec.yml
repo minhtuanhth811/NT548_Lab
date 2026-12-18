@@ -8,7 +8,9 @@ phases:
     runtime-versions:
       python: 3.11
     commands:
-      - python3 -m pip install --upgrade cfn-lint taskcat
+      # Taskcat imports pkg_resources, which setuptools 82+ no longer provides.
+      - python3 -m pip install --upgrade "setuptools<82" cfn-lint taskcat
+      - taskcat --version
 
   pre_build:
     commands:
