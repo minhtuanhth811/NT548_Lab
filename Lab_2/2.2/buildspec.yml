@@ -24,7 +24,8 @@ phases:
       - aws cloudformation package --template-file Lab_2/2.2/cloudformation/main.yaml --s3-bucket "$CFN_TEMPLATE_BUCKET" --s3-prefix cfn-templates --output-template-file packaged.yaml --region "$AWS_DEFAULT_REGION"
       - echo "Running Taskcat against the packaged template"
       - taskcat test run --input-file Lab_2/2.2/taskcat.yml --project-root .
-      - printf '{\n  "Parameters": {\n    "ProjectName": "%s",\n    "AllowedSshCidr": "%s",\n    "KeyName": "%s",\n    "InstanceType": "%s"\n  }\n}\n' "$PROJECT_NAME" "$ALLOWED_SSH_CIDR" "$KEY_NAME" "$INSTANCE_TYPE" > template-config.json
+      - |
+        printf '{\n  "Parameters": {\n    "ProjectName": "%s",\n    "AllowedSshCidr": "%s",\n    "KeyName": "%s",\n    "InstanceType": "%s"\n  }\n}\n' "$PROJECT_NAME" "$ALLOWED_SSH_CIDR" "$KEY_NAME" "$INSTANCE_TYPE" > template-config.json
 
 artifacts:
   files:
