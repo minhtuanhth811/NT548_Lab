@@ -98,6 +98,7 @@ Resources:
               - Effect: Allow
                 Action:
                   - cloudformation:DescribeStacks
+                  - cloudformation:ListStacks
                   - cloudformation:DescribeStackEvents
                   - cloudformation:CreateStack
                   - cloudformation:UpdateStack
