@@ -256,15 +256,54 @@ Cần bổ sung ảnh chụp account identity, S3, CloudFormation, CodeBuild, Ta
 
 ## 5. DỌN TÀI NGUYÊN
 
-Sau khi chụp bằng chứng, xóa application stack:
+Chờ pipeline/CodeBuild chạy xong trước khi dọn. Xóa pipeline stack sẽ xóa cả repo CodeCommit; giữ code cần thiết ở local/GitHub.
+
+### Xóa các stack
 
 ```powershell
-aws cloudformation delete-stack --stack-name nt548-lab22-cfn-stack --region us-east-1
-aws cloudformation wait stack-delete-complete --stack-name nt548-lab22-cfn-stack --region us-east-1
-aws s3 rb "s3://$Bucket" --force --region us-east-1
+$Region = "us-east-1"
+
+# Stack deploy thủ công và stack do pipeline deploy là hai stack riêng.
+aws cloudformation delete-stack --stack-name nt548-lab22-cfn-stack --region $Region
+aws cloudformation delete-stack --stack-name nt548-lab02-cfn-stack --region $Region
+aws cloudformation delete-stack --stack-name nt548-lab22-pipeline --region $Region
+
+aws cloudformation wait stack-delete-complete --stack-name nt548-lab22-cfn-stack --region $Region
+aws cloudformation wait stack-delete-complete --stack-name nt548-lab02-cfn-stack --region $Region
+aws cloudformation wait stack-delete-complete --stack-name nt548-lab22-pipeline --region $Region
+
+# Nếu Taskcat còn stack test, thay TEN_STACK_TCAT bằng tên root stack trong console.
+# Không xóa từng nested stack hoặc stack hệ thống AWS Academy.
+aws cloudformation delete-stack --stack-name TEN_STACK_TCAT --region $Region
+aws cloudformation wait stack-delete-complete --stack-name TEN_STACK_TCAT --region $Region
 ```
 
-Không xóa stack mặc định của AWS Academy có mô tả `associate Learner Lab template (academy)`.
+Bỏ qua hai lệnh `TEN_STACK_TCAT` nếu không còn stack test. Chờ xóa stack xong rồi mới xóa bucket chứa template.
+
+### Xóa bucket package và Taskcat
+
+```powershell
+aws s3 rb s3://nt548-lab22-cfn-560581133179-us-east-1 --force --region $Region
+
+# Nếu còn bucket Taskcat, thay TEN_BUCKET_TCAT bằng tên bucket rồi chạy cho từng bucket.
+aws s3 rb s3://TEN_BUCKET_TCAT --force --region $Region
+```
+
+### Xóa bucket artifact của pipeline
+
+Bucket này được giữ lại sau khi xóa stack và có versioning. Dùng tên bucket của lần triển khai hiện tại; nếu tạo lại stack thì tên sẽ đổi.
+
+```powershell
+$ArtifactBucket = "nt548-lab22-pipeline-artifactbucket-wpds01vwbubh"
+$Versions = aws s3api list-object-versions --bucket $ArtifactBucket --region $Region --output json | ConvertFrom-Json
+foreach ($Version in $Versions.Versions) {
+    aws s3api delete-object --bucket $ArtifactBucket --key $Version.Key --version-id $Version.VersionId --region $Region
+}
+foreach ($Marker in $Versions.DeleteMarkers) {
+    aws s3api delete-object --bucket $ArtifactBucket --key $Marker.Key --version-id $Marker.VersionId --region $Region
+}
+aws s3 rb "s3://$ArtifactBucket" --force --region $Region
+```
 
 ## 6. KẾT LUẬN
 
