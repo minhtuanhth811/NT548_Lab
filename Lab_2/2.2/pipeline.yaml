@@ -85,6 +85,8 @@ Resources:
                   - s3:DeleteBucket
                   - s3:PutBucketTagging
                   - s3:GetBucketTagging
+                  - s3:PutBucketPolicy
+                  - s3:PutObjectAcl
                   - s3:GetBucketLocation
                   - s3:GetBucketVersioning
                   - s3:ListBucketVersions
